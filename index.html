@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>비밀번호 보안 마스터 (2단계)</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.1/netmarbleM.woff"
+      rel="stylesheet"
+      type="text/css"
+    />
+
+    <style>
+      /* ==================================== */
+      /* style.css 내용 통합 및 수정 */
+      /* ==================================== */
+      @font-face {
+        font-family: "Netmarble";
+        src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.1/netmarbleM.woff")
+          format("woff");
+        font-weight: 500;
+        font-display: swap;
+      }
+
+      :root {
+        /* 이미지 대신 CSS 색상 변수로 대체 */
+        --ui-border: #0c0f2a;
+        --ui-neon: #7ea9ff;
+        --page-bg-color: #0b0c10;
+        --map-bg-color: #1a1b26;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--page-bg-color);
+        color: #fff;
+        font-family: "Netmarble", system-ui, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        overflow: hidden; /* 스크롤바 숨김 */
+        position: relative;
+      }
+
+      /* 전역 흐릿 배경 (이미지 없이 단색 + 블러로 대체) */
+      .page-bg {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background: radial-gradient(circle at center, #1a1b26 0%, #0b0c10 100%);
+        filter: blur(8px) brightness(0.8);
+        transform: scale(1.05);
+        pointer-events: none;
+      }
+
+      /* 게임 컨테이너 */
+      .game-wrap {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      /* 로딩 화면 */
+      #loading {
+        position: fixed;
+        inset: 0;
+        background: #000;
+        color: #fff;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        text-align: center;
+        z-index: 5000;
+        transition: opacity 0.5s ease;
+      }
+      #loading.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid var(--ui-neon);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 2s linear infinite;
+        margin: 0 auto 20px;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      .loading-title {
+        font-size: 2em;
+        font-weight: bold;
+        color: var(--ui-neon);
+        margin: 0;
+        text-shadow: 0 0 10px rgba(126, 169, 255, 0.5);
+      }
+      #loading-subtext {
+        font-size: 1em;
+        color: #ccc;
+        margin-top: 10px;
+      }
+      #start-btn {
+        padding: 10px 20px;
+        margin-top: 20px;
+        background: var(--ui-neon);
+        color: #000;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 1em;
+        font-weight: bold;
+      }
+      #start-btn:hover:not(:disabled) {
+        background: #b2c9ff;
+      }
+
+      /* 상단 진행 문구 */
+      #text-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        padding: 10px 16px;
+        background: rgba(0, 0, 0, 0.7);
+        border-bottom: 1px solid var(--ui-border);
+        color: #fff;
+        font-size: 12px;
+        line-height: 1.4;
+        min-height: 40px;
+        box-sizing: border-box;
+        z-index: 100;
+      }
+      .tw-cursor {
+        animation: blink 0.7s step-end infinite;
+        color: var(--ui-neon);
+        display: inline-block;
+      }
+      @keyframes blink {
+        from,
+        to {
+          visibility: hidden;
+        }
+        50% {
+          visibility: visible;
+        }
+      }
+
+      /* 지도/게임 영역 */
+      #map {
+        flex-grow: 1;
+        background-color: var(--map-bg-color);
+        background-size: cover;
+        background-position: center;
+        position: relative;
+        overflow-y: auto; /* 내용에 따라 스크롤 가능 */
+        padding-top: 50px; /* 상단바 공간 확보 */
+      }
+      /* mapFader는 화면 전환 시 블랙 아웃 효과 */
+      #map-fader {
+        position: fixed; /* map이 아닌 뷰포트에 고정 */
+        inset: 0;
+        z-index: 1000; /* 콘텐츠 위에 오도록 z-index 높임 */
+        background: #000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.45s ease;
+      }
+
+      /* 하단바 (강도 표시로 재활용) */
+      #collection-bar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 60px; /* 크기 키우기 */
+        padding: 10px 16px;
+        background: rgba(0, 0, 0, 0.7);
+        border-top: 1px solid var(--ui-border);
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        z-index: 100;
+      }
+      #collection-bar h4 {
+        margin: 0;
+        font-size: 11px;
+        color: var(--ui-neon);
+      }
+
+      /* ==================================== */
+      /* 게임 컨텐츠 통합 스타일 (추가) */
+      /* ==================================== */
+      #game-content-container {
+        position: relative;
+        z-index: 3;
+        width: min(500px, 95vw);
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 20px;
+        padding-bottom: 80px;
+        box-sizing: border-box;
+        text-align: center;
+      }
+      /* 퀴즈/생성 카드 스타일 */
+      .game-card {
+        width: 100%;
+        background: rgba(10, 11, 18, 0.95);
+        border: 1px solid var(--ui-border);
+        border-radius: 14px;
+        padding: 24px;
+        margin-bottom: 20px;
+        box-shadow: 0 0 20px rgba(126, 169, 255, 0.2);
+        text-align: left;
+      }
+      .game-card h3 {
+        color: var(--ui-neon);
+        text-align: center;
+        margin-top: 0;
+        font-size: 18px;
+        margin-bottom: 16px;
+        text-shadow: 0 0 5px rgba(126, 169, 255, 0.4);
+      }
+      /* 문제 전환 효과를 위한 스타일 */
+      #quiz-content-wrap {
+        transition: opacity 0.3s ease;
+      }
+
+      .game-card label {
+        display: block;
+        margin-top: 10px;
+        margin-bottom: 5px;
+        font-size: 13px;
+        color: #bbb;
+      }
+      .game-card input[type="text"] {
+        width: 100%;
+        padding: 10px;
+        background: #1a1b26;
+        border: 1px solid #3a3d5f;
+        color: #fff;
+        border-radius: 8px;
+        box-sizing: border-box;
+        font-family: inherit;
+        font-size: 15px;
+        /* 네온 포커스 효과 */
+        transition:
+          border-color 0.2s,
+          box-shadow 0.2s;
+      }
+      .game-card input[type="text"]:focus {
+        outline: none;
+        border-color: var(--ui-neon);
+        box-shadow: 0 0 8px rgba(126, 169, 255, 0.6);
+      }
+      .quiz-result-message,
+      .creation-result-message {
+        margin-top: 15px;
+        padding: 10px;
+        border-radius: 8px;
+        font-size: 14px;
+        line-height: 1.4;
+        text-align: center;
+        font-weight: bold;
+      }
+      .correct {
+        background: rgba(40, 167, 69, 0.2);
+        border: 1px solid #28a745;
+        color: #90ee90;
+      }
+      .incorrect {
+        background: rgba(220, 53, 69, 0.2);
+        border: 1px solid #dc3545;
+        color: #ff7f7f;
+      }
+      .status-text {
+        text-align: center;
+        font-size: 12px;
+        color: #7ea9ff;
+        margin-top: 5px;
+      }
+      /* 비밀번호 강도 바 */
+      .strength-bar-container {
+        height: 12px;
+        background: #3a3d5f;
+        border-radius: 6px;
+        overflow: hidden;
+        margin-top: 8px;
+        margin-bottom: 5px;
+      }
+      .strength-bar {
+        height: 100%;
+        width: 0%;
+        background: #dc3545;
+        transition:
+          width 0.3s ease,
+          background-color 0.3s ease;
+      }
+      .strength-weak {
+        background: #dc3545;
+      }
+      .strength-medium {
+        background: #ffc107;
+      }
+      .strength-strong {
+        background: #28a745;
+      }
+      .strength-super {
+        background: #7ea9ff;
+      }
+
+      /* 버튼 그룹 (두 버튼이 가로로 나란히 표시되도록 수정) */
+      .flex-btn-group {
+        display: flex;
+        gap: 10px;
+      }
+      .flex-btn-group .btn-action {
+        flex: 1; /* 버튼이 공간을 균등하게 차지 */
+        display: block;
+        width: auto; /* flex container 내부에서는 auto */
+        margin: 0; /* flex container가 마진 처리 */
+      }
+      .btn-action {
+        /* 기존 스타일 유지 */
+        padding: 10px 18px;
+        background: var(--ui-neon);
+        color: #000;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background 0.2s;
+      }
+      .btn-action:hover {
+        background: #b2c9ff;
+      }
+      .btn-secondary {
+        background: #4a4f78;
+        color: #fff;
+      }
+      .btn-secondary:hover {
+        background: #6a6f98;
+      }
+      /* disabled 상태 스타일 */
+      .btn-action:disabled,
+      .btn-action.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page-bg" class="page-bg" aria-hidden="true"></div>
+
+    <div id="map-fader" aria-hidden="true"></div>
+
+    <div id="loading" aria-live="polite" aria-busy="true">
+      <div class="loading-inner">
+        <div class="spinner" aria-hidden="true"></div>
+        <h1 class="loading-title">로딩 중…</h1>
+        <p id="loading-subtext">필요한 리소스를 불러오고 있어요 (0%)</p>
+        <button id="start-btn" disabled hidden>시작하기</button>
+      </div>
+    </div>
+
+    <main class="game-wrap" aria-hidden="true" id="app">
+      <header id="text-bar"></header>
+
+      <div id="map" role="application" aria-label="Game map">
+        <div id="game-content-container">
+          <div id="quiz-section" class="game-card">
+            <h3>비밀번호 해독 레벨 <span id="quiz-progress">(1/5)</span></h3>
+
+            <div id="quiz-content-wrap">
+              <p
+                id="question-text"
+                class="text-center"
+                style="font-size: 14px; color: #ccc"
+              ></p>
+              <p class="text-center mt-3" style="font-size: 12px; color: #ddd">
+                암호화된 비밀번호:
+                <strong
+                  id="encrypted-pw"
+                  style="color: #ffc107; font-size: 1.2em"
+                ></strong>
+              </p>
+
+              <label for="user-answer">원본 문구 (해독 결과):</label>
+              <input
+                type="text"
+                id="user-answer"
+                placeholder="추측한 원본 문구를 입력하세요"
+              />
+
+              <div id="quiz-feedback" class="quiz-result-message hidden"></div>
+
+              <div class="flex-btn-group" style="margin-top: 15px">
+                <button id="check-btn" class="btn-action">정답 확인</button>
+                <button id="next-btn" class="btn-action btn-secondary hidden">
+                  다음 문제
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="quiz-result-section" class="game-card hidden">
+            <h3 id="final-title" style="color: #ffc107">1단계 훈련 완료!</h3>
+            <div id="final-score-message" class="quiz-result-message"></div>
+            <div class="flex-btn-group justify-center mt-4">
+              <button id="goto-creator-btn" class="btn-action">
+                2단계 시작
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div id="letter-hint" aria-hidden="true" style="display: none"></div>
+    <div id="letter-icon" style="display: none"></div>
+    <div id="letter-modal" style="display: none"></div>
+
+    <script>
+      // ====================================
+      // game.js 내용 통합 및 수정
+      // ====================================
+
+      // ===== DOM =====
+      const pageBg = document.getElementById("page-bg");
+      const loadingEl = document.getElementById("loading");
+      const startBtn = document.getElementById("start-btn");
+      const appEl = document.getElementById("app");
+
+      const map = document.getElementById("map");
+      const mapFader = document.getElementById("map-fader");
+      const textBar = document.getElementById("text-bar");
+
+      const loadingTitle = document.querySelector(".loading-title");
+      const loadingText = document.getElementById("loading-subtext");
+
+      // ===== 1단계: 퀴즈 DOM =====
+      const quizSection = document.getElementById("quiz-section");
+      const quizResultSection = document.getElementById("quiz-result-section");
+      const quizContentWrap = document.getElementById("quiz-content-wrap"); // 문제 전환 효과용 Wrapper
+      const quizProgressEl = document.getElementById("quiz-progress");
+      const questionTextEl = document.getElementById("question-text");
+      const encryptedPwEl = document.getElementById("encrypted-pw");
+      const userAnswerInput = document.getElementById("user-answer");
+      const quizFeedbackEl = document.getElementById("quiz-feedback");
+      const checkBtn = document.getElementById("check-btn");
+      const nextBtn = document.getElementById("next-btn");
+      const finalScoreMessageEl = document.getElementById(
+        "final-score-message"
+      );
+      const gotoCreatorBtn = document.getElementById("goto-creator-btn");
+
+      // DOM 초기 상태 설정
+      function initializeDOM() {
+        if (checkBtn) {
+          checkBtn.disabled = true;
+          checkBtn.classList.add("disabled");
+        }
+        if (gotoCreatorBtn) {
+          gotoCreatorBtn.disabled = true;
+          gotoCreatorBtn.classList.add("disabled");
+        }
+      }
+      initializeDOM();
+
+      // 입력이 있어야 정답 확인 활성화
+      if (userAnswerInput && checkBtn) {
+        userAnswerInput.addEventListener("input", () => {
+          const hasText = userAnswerInput.value.trim().length > 0;
+          checkBtn.disabled = !hasText;
+          checkBtn.classList.toggle("disabled", !hasText);
+        });
+      }
+
+      // ===== 에셋 프리로드 (로딩 시간만 유지) =====
+      const ASSETS = [];
+      const MIN_LOADING_MS = 1500;
+      const loadStart = performance.now();
+      let assetsDone = false;
+      let fakeProgress = 0;
+
+      // 로딩 로직
+      const progressTimer = setInterval(() => {
+        const target = assetsDone ? 100 : 95;
+        fakeProgress += (target - fakeProgress) * 0.1 + Math.random() * 0.8;
+        if (!assetsDone && fakeProgress > 95) fakeProgress = 95;
+        fakeProgress = Math.max(0, Math.min(100, fakeProgress));
+        const pct = Math.floor(fakeProgress);
+        if (loadingTitle)
+          loadingTitle.textContent = pct < 100 ? "로딩 중…" : "로딩 완료";
+        if (loadingText)
+          loadingText.textContent = `필요한 리소스를 불러오고 있어요 (${pct}%)`;
+      }, 110);
+
+      preloadAssets(ASSETS, () => {}, onAssetsDone);
+      function preloadAssets(list, onProgress, onDone) {
+        onDone?.();
+      }
+      function onAssetsDone() {
+        assetsDone = true;
+        const elapsed = performance.now() - loadStart;
+        const remain = Math.max(0, MIN_LOADING_MS - elapsed);
+        setTimeout(() => {
+          const fin = setInterval(() => {
+            fakeProgress += (100 - fakeProgress) * 0.2 + 1.2;
+            if (fakeProgress >= 99.5) {
+              fakeProgress = 100;
+              clearInterval(fin);
+            }
+            const pct = Math.floor(fakeProgress);
+            if (loadingTitle)
+              loadingTitle.textContent = pct < 100 ? "로딩 중…" : "로딩 완료";
+            if (loadingText)
+              loadingText.textContent = `필요한 리소스를 불러오고 있어요 (${pct}%)`;
+          }, 60);
+          setTimeout(() => {
+            if (loadingEl) loadingEl.classList.add("ready");
+            if (startBtn) {
+              startBtn.hidden = false;
+              startBtn.disabled = false;
+            }
+            clearInterval(progressTimer);
+          }, 300);
+        }, remain);
+      }
+
+      // ===== 퀴즈 데이터 =====
+      const quizData = [
+        {
+          encrypted: "K!mch!BokkeumB@b",
+          original: "KimchiBokkeumBab",
+          hint: "한국의 대표적인 볶음밥",
+          rule: "i→!, a→@",
+        },
+        {
+          encrypted: "$302M!nuT3s",
+          original: "302Minutes",
+          hint: "시간 표현 (숫자 302와 조합)",
+          rule: "i→!, e→3, s→$",
+        },
+        {
+          encrypted: "MyD@!lyC0ff33",
+          original: "MyDailyCoffee",
+          hint: "매일 아침 마시는 것",
+          rule: "a→@, i→!, o→0, e→3",
+        },
+        {
+          encrypted: "K-Dr@m@L0v3r",
+          original: "K-DramaLover",
+          hint: "한국 드라마 팬",
+          rule: "a→@, o→0, e→3",
+        },
+        {
+          encrypted: "G@ngn@m$tyL3",
+          original: "GangnamStyle",
+          hint: "K-POP 레전드 곡",
+          rule: "a→@, s→$, e→3",
+        },
+      ];
+      const totalQuestions = quizData.length;
+      let currentQuestionIndex = 0;
+      let correctCount = 0;
+
+      // 진행 문구
+      const scenarios = [
+        { required: 0, text: "보안 훈련을 시작합니다. 1단계 해독 퀴즈 [0/5]" },
+        { required: 1, text: "좋아요. 규칙 파악의 시작이 반이죠!" },
+        { required: 2, text: "절반을 넘어섰어요. 패턴을 잘 보고 있어요!" },
+        { required: 3, text: "이제 원본을 찾을 수 있을 것 같군요." },
+        { required: 4, text: "마지막 하나만 더 해독해 보세요!" },
+        { required: 5, text: "1단계 완료! 이제 2단계로 넘어갑니다." },
+        {
+          required: 6,
+          text: "2단계: 자신만의 규칙으로 강력한 비밀번호를 생성하세요.",
+        }, // 2단계 안내문
+      ];
+
+      // 타자기 효과
+      let typeTimer = null;
+      function typewrite(el, text, { speed = 22 } = {}) {
+        if (!el) {
+          return Promise.resolve();
+        }
+
+        if (typeTimer) {
+          clearInterval(typeTimer);
+          typeTimer = null;
+        }
+        el.textContent = "";
+        let i = 0;
+        return new Promise((resolve) => {
+          typeTimer = setInterval(() => {
+            el.textContent += text.charAt(i++);
+            if (i >= text.length) {
+              clearInterval(typeTimer);
+              typeTimer = null;
+              const cursor = document.createElement("span");
+              cursor.className = "tw-cursor";
+              cursor.textContent = "▍";
+              el.appendChild(cursor);
+              resolve();
+            }
+          }, speed);
+        });
+      }
+
+      // 상단 텍스트 업데이트
+      function updateText(count) {
+        const step = Math.min(count, scenarios.length - 1);
+        const scenario = scenarios[step].text.replace(
+          "[0/5]",
+          `[${count}/${totalQuestions}]`
+        );
+        if (textBar) {
+          typewrite(textBar, scenario, { speed: 22 });
+        }
+      }
+
+      // 섹션 전환 함수
+      function showSection(section) {
+        [quizSection, quizResultSection].forEach((sec) => {
+          if (sec) sec.classList.add("hidden");
+        });
+
+        if (section) section.classList.remove("hidden");
+
+        if (map) map.scrollTop = 0;
+      }
+
+      // 시작 버튼 리스너
+      if (startBtn && loadingEl && appEl) {
+        startBtn.addEventListener("click", () => {
+          loadingEl.classList.add("hidden");
+          appEl.setAttribute("aria-hidden", "false");
+          initGame();
+        });
+      }
+
+      // 초기화
+      function initGame() {
+        currentQuestionIndex = 0;
+        correctCount = 0;
+
+        showSection(quizSection);
+        loadQuestion(currentQuestionIndex);
+
+        updateText(0);
+
+        // 2단계 버튼 초기 상태 재설정
+        if (gotoCreatorBtn) {
+          gotoCreatorBtn.disabled = true;
+          gotoCreatorBtn.classList.add("disabled");
+        }
+      }
+
+      // 1단계: 문제 로드
+      function loadQuestion(index) {
+        if (index >= totalQuestions || !quizData[index]) return;
+
+        const currentQuiz = quizData[index];
+
+        if (quizContentWrap) quizContentWrap.style.opacity = 0;
+
+        if (quizFeedbackEl) {
+          quizFeedbackEl.classList.add("hidden");
+          quizFeedbackEl.textContent = "";
+        }
+
+        if (quizProgressEl)
+          quizProgressEl.textContent = `(${index + 1}/${totalQuestions})`;
+        if (questionTextEl)
+          questionTextEl.textContent = `Q${index + 1}. 원본 문구를 추측해 보세요. (힌트: ${currentQuiz.hint})`;
+        if (encryptedPwEl) encryptedPwEl.textContent = currentQuiz.encrypted;
+
+        if (userAnswerInput) {
+          userAnswerInput.value = "";
+          userAnswerInput.disabled = false;
+        }
+
+        if (checkBtn) {
+          checkBtn.classList.remove("hidden");
+          checkBtn.disabled = true;
+          checkBtn.classList.add("disabled");
+        }
+        if (nextBtn) nextBtn.classList.add("hidden");
+
+        if (userAnswerInput) userAnswerInput.focus();
+        updateText(correctCount);
+
+        setTimeout(() => {
+          if (quizContentWrap) quizContentWrap.style.opacity = 1;
+        }, 10);
+      }
+
+      // 1단계: 정답 확인
+      if (checkBtn)
+        checkBtn.addEventListener("click", () => {
+          const currentQuiz = quizData[currentQuestionIndex];
+          if (!currentQuiz) return;
+
+          const userAnswer = (userAnswerInput ? userAnswerInput.value : "")
+            .trim()
+            .replace(/\s/g, "")
+            .toLowerCase();
+          const correctAnswer = currentQuiz.original
+            .trim()
+            .replace(/\s/g, "")
+            .toLowerCase();
+
+          if (userAnswerInput) userAnswerInput.disabled = true;
+          if (!quizFeedbackEl) return;
+
+          quizFeedbackEl.classList.remove("hidden");
+
+          if (userAnswer === correctAnswer) {
+            correctCount++;
+            quizFeedbackEl.className = "quiz-result-message correct";
+            quizFeedbackEl.innerHTML = `✅ 정답입니다! 원본 문구는 <code>${currentQuiz.original}</code>이었습니다.<br><span style="font-size: 11px;">규칙: ${currentQuiz.rule}</span>`;
+          } else {
+            quizFeedbackEl.className = "quiz-result-message incorrect";
+            quizFeedbackEl.innerHTML = `❌ 오답입니다! 원본 문구는 <code>${currentQuiz.original}</code>이었습니다.<br><span style="font-size: 11px;">규칙: ${currentQuiz.rule}</span>`;
+          }
+
+          if (checkBtn) checkBtn.classList.add("hidden");
+          if (nextBtn) {
+            nextBtn.classList.remove("hidden");
+            nextBtn.textContent =
+              currentQuestionIndex === totalQuestions - 1
+                ? "결과 보기"
+                : "다음 문제";
+          }
+          updateText(correctCount);
+        });
+
+      // 1단계: 다음 문제/결과 보기
+      if (nextBtn)
+        nextBtn.addEventListener("click", () => {
+          if (currentQuestionIndex === totalQuestions - 1) {
+            currentQuestionIndex++;
+            startStageTwoTransition();
+            return;
+          }
+
+          if (quizContentWrap) quizContentWrap.style.opacity = 0;
+
+          setTimeout(() => {
+            currentQuestionIndex++;
+            loadQuestion(currentQuestionIndex);
+          }, 300);
+        });
+
+      // 1단계 최종 결과 메시지만 준비하는 함수
+      function showFinalQuizResultContent() {
+        const scoreText = `총 ${totalQuestions} 문제 중 ${correctCount}개를 맞혔습니다.`;
+
+        let resultClass = "correct";
+        let feedback = "";
+
+        if (correctCount === totalQuestions) {
+          feedback = "🎉 완벽합니다! 패턴을 모두 파악했어요.";
+        } else if (correctCount >= 3) {
+          resultClass = "correct";
+          feedback = "👏 훌륭합니다! 핵심 변환 규칙을 이해했어요.";
+        } else {
+          resultClass = "incorrect";
+          feedback = "🤔 좀 더 연습이 필요해요. 규칙 변환에 익숙해지세요.";
+        }
+
+        if (finalScoreMessageEl) {
+          finalScoreMessageEl.className = `quiz-result-message ${resultClass}`;
+          finalScoreMessageEl.innerHTML = `<h3 style="font-size: 16px; margin-bottom: 5px;">${feedback}</h3><p>${scoreText}</p>`;
+        }
+
+        // 2단계 시작 버튼 활성화
+        if (gotoCreatorBtn) {
+          gotoCreatorBtn.disabled = false;
+          gotoCreatorBtn.classList.remove("disabled");
+        }
+      }
+
+      // 1단계 완료 → 결과 화면 전환
+      function startStageTwoTransition() {
+        if (quizContentWrap) quizContentWrap.style.opacity = 0;
+        if (mapFader) mapFader.style.opacity = "1";
+
+        setTimeout(() => {
+          showFinalQuizResultContent();
+          showSection(quizResultSection);
+          if (mapFader) mapFader.style.opacity = "0";
+          updateText(totalQuestions); // 시나리오 5
+        }, 450);
+      }
+
+      // 2단계: creator.html로 이동
+      if (gotoCreatorBtn)
+        gotoCreatorBtn.addEventListener("click", () => {
+          if (gotoCreatorBtn.disabled) return;
+          // 여기서 별도의 2단계 페이지로 이동
+          window.location.href = "creator.html";
+        });
+    </script>
+  </body>
+</html>
